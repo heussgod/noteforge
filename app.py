@@ -16,7 +16,7 @@ from note_forge.timeline import build_timeline_chart, build_timeline_table
 st.set_page_config(page_title="NoteForge", layout="wide")
 
 st.title("NoteForge")
-st.warning("Educational demo — not for clinical use.")
+st.warning("Educational demo - not for clinical use.")
 
 with st.sidebar:
     st.header("Input")
@@ -26,7 +26,7 @@ with st.sidebar:
     hr_window_minutes = int(st.number_input("HR window (minutes)", min_value=5, max_value=120, value=15, step=1))
     temp_window_hours = int(st.number_input("Temperature window (hours)", min_value=1, max_value=24, value=4, step=1))
     include_spo2_rule = st.checkbox("Include SpO2 rule", value=True)
-    llm_wording = st.checkbox("LLM wording (OFF by default)", value=False)
+    narrative_wording = st.checkbox("Expanded wording (optional)", value=False)
 
     st.subheader("Synthetic Data")
     include_temp_reading = st.checkbox("Include temperature reading", value=True)
@@ -61,6 +61,11 @@ else:
         if sample_path.exists():
             csv_source = sample_path
             source_label = f"Sample CSV ({sample_path})"
+    else:
+        default_sample_path = Path("data/sample.csv")
+        if default_sample_path.exists():
+            csv_source = default_sample_path
+            source_label = f"Default sample CSV ({default_sample_path})"
 
 if csv_source is None:
     st.info("Upload a CSV or click 'Generate sample CSV' to begin.")
@@ -93,10 +98,14 @@ claim_packets, refusals = apply_claim_rules(
     temp_window_hours=temp_window_hours,
     spo2_window_minutes=5,
 )
-soap_note = build_soap_note(claim_packets, refusals, llm_wording=llm_wording)
+soap_note = build_soap_note(
+    claim_packets,
+    refusals,
+    expanded_wording=narrative_wording,
+)
 
 st.header("1) Timeline")
-st.dataframe(timeline_df, use_container_width=True)
+st.dataframe(timeline_df, width="stretch")
 st.altair_chart(timeline_chart, use_container_width=True)
 
 st.header("2) Evidence Packets")
@@ -106,7 +115,7 @@ if evidence_packets:
         row = packet.model_dump(mode="json")
         row["provenance_raw_row_ids"] = ", ".join(packet.provenance_raw_row_ids)
         evidence_rows.append(row)
-    st.dataframe(pd.DataFrame(evidence_rows), use_container_width=True)
+    st.dataframe(pd.DataFrame(evidence_rows), width="stretch")
 else:
     st.info("No evidence packets were created.")
 
@@ -115,13 +124,19 @@ claims_col, refusals_col = st.columns(2)
 with claims_col:
     st.subheader("Claim Packets")
     if claim_packets:
-        st.dataframe(pd.DataFrame([claim.model_dump(mode="json") for claim in claim_packets]), use_container_width=True)
+        st.dataframe(
+            pd.DataFrame([claim.model_dump(mode="json") for claim in claim_packets]),
+            width="stretch",
+        )
     else:
         st.info("No claims generated.")
 with refusals_col:
     st.subheader("Refusals")
     if refusals:
-        st.dataframe(pd.DataFrame([refusal.model_dump(mode="json") for refusal in refusals]), use_container_width=True)
+        st.dataframe(
+            pd.DataFrame([refusal.model_dump(mode="json") for refusal in refusals]),
+            width="stretch",
+        )
     else:
         st.info("No refusals.")
 
@@ -181,6 +196,6 @@ if provenance_ids:
         .reset_index(drop=True)
     )
     st.subheader("Contributing Raw Rows")
-    st.dataframe(contributing_rows, use_container_width=True)
+    st.dataframe(contributing_rows, width="stretch")
 else:
     st.info("No provenance rows were used in this packet.")

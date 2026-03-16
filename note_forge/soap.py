@@ -19,9 +19,9 @@ WORDING_SUFFIX = {
 SECTION_ORDER = ["Subjective", "Objective", "Assessment", "Plan"]
 
 
-def _render_claim_sentence(claim: ClaimPacket, llm_wording: bool) -> str:
+def _render_claim_sentence(claim: ClaimPacket, expanded_wording: bool) -> str:
     sentence = claim.allowed_sentence_template
-    if llm_wording and claim.claim_type in WORDING_SUFFIX:
+    if expanded_wording and claim.claim_type in WORDING_SUFFIX:
         sentence = f"{sentence} {WORDING_SUFFIX[claim.claim_type]}"
     evidence_ids = ", ".join(claim.evidence_packet_ids)
     return f"{sentence} [evidence: {evidence_ids}]"
@@ -41,12 +41,19 @@ def _render_refusal_plan_sentence(refusal: Refusal) -> str:
     )
 
 
-def build_soap_note(claims: list[ClaimPacket], refusals: list[Refusal], *, llm_wording: bool = False) -> SoapNote:
+def build_soap_note(
+    claims: list[ClaimPacket],
+    refusals: list[Refusal],
+    *,
+    expanded_wording: bool = False,
+) -> SoapNote:
     sections: dict[str, list[str]] = {name: [] for name in SECTION_ORDER}
 
     for claim in claims:
         section_name = CLAIM_TO_SOAP_SECTION.get(claim.claim_type, "Assessment")
-        sections[section_name].append(_render_claim_sentence(claim, llm_wording=llm_wording))
+        sections[section_name].append(
+            _render_claim_sentence(claim, expanded_wording=expanded_wording)
+        )
 
     for refusal in refusals:
         sections["Assessment"].append(_render_refusal_assessment_sentence(refusal))

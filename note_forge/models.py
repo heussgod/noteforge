@@ -78,4 +78,4 @@ class PipelineConfig(BaseModel):
     temp_window_hours: int = Field(default=4, ge=1, le=72)
     spo2_window_minutes: int = Field(default=5, ge=1, le=120)
     include_spo2_rule: bool = True
-    llm_wording: bool = False
+    expanded_wording: bool = False

@@ -1,67 +1,112 @@
 # NoteForge
 
-NoteForge is a local proof-first demo app that generates a conservative clinical-style SOAP note from a CSV of device-like measurements.
-Core guarantee: the note never states a fact unless it is linked to auditable evidence derived from CSV rows. If evidence is insufficient, the app emits explicit refusals and states what evidence is missing.
+NoteForge is a proof-first clinical note generation demo for structured device-style measurements. Every supported sentence in the generated SOAP note is tied to an evidence packet with raw-row provenance, and unsupported claims are converted into explicit refusals instead of unsupported narrative.
 
-## Stack
-- Python 3.11+
+## Why This Matters
+
+Clinical documentation workflows are a poor fit for free-form summarization when the source data is sparse or noisy. NoteForge focuses on a narrower but more defensible problem: convert structured measurements into conservative note text only when the underlying evidence is strong enough to justify the claim.
+
+## Key Features
+
+- Deterministic note generation from structured CSV measurements
+- Evidence packets with stable packet IDs and raw-row provenance
+- Refusal behavior for missing or insufficient evidence
+- Built-in evaluator that rejects unsupported or mislinked note text
+- Streamlit demo with timeline view, evidence drill-down, and note inspection
+- Default sample dataset for quick local startup
+
+## Demo
+
+![NoteForge demo](assets/noteforge-demo.png)
+
+## Architecture Overview
+
+```mermaid
+flowchart LR
+    A["CSV measurements"] --> B["Ingest + validation"]
+    B --> C["Timeline table + chart"]
+    B --> D["Evidence packet builder"]
+    D --> E["Rule-based claim engine"]
+    E --> F["SOAP note renderer"]
+    E --> G["Refusal engine"]
+    F --> H["Evaluator"]
+    G --> H
+    H --> I["Grounded note + metrics"]
+```
+
+## Technical Stack
+
+- Python 3.13
 - Streamlit
 - Pandas
 - Altair
 - Pydantic
 - Pytest
 
+## Evaluation And Example Output
+
+The repo includes six tests covering evidence construction, rule behavior, and evaluator failure modes. The evaluator explicitly checks that:
+
+- every supported sentence links to known evidence packet IDs
+- evidence types match the claim they are supporting
+- unsupported note text raises an error instead of silently passing
+
+Example output from the bundled sample CSV:
+
+```text
+Objective:
+Fever present within last 4 hours. [evidence: PACKET_TEMP_001]
+
+Assessment:
+Refusal: elevated_hr not supported. Reason: mean HR 81.0 bpm < 100 bpm. [evidence: PACKET_HR_001]
+Refusal: hypoxemia_possible not supported. Reason: mean SpO2 missing; n_samples 0 < 3. [evidence: PACKET_SPO2_001]
+```
+
+## Limitations
+
+- The demo only handles structured measurement inputs, not raw clinical notes or EHR exports.
+- The note generator is intentionally conservative and covers a small rule set.
+- This is not a clinical product and should not be used for care delivery.
+
 ## Quickstart
+
 ```powershell
-python -m venv .venv
+py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install streamlit pandas altair pydantic pytest
+python -m pip install --upgrade pip
+pip install -r requirements.txt
 streamlit run app.py
 ```
 
-## Run Tests
+The app auto-loads `data/sample.csv` when no upload is provided.
+
+Or use the bundled scripts:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/bootstrap.ps1
+powershell -ExecutionPolicy Bypass -File scripts/run_demo.ps1
+```
+
+## Tests
+
 ```powershell
 pytest
 ```
 
-## CSV Spec
-Required columns:
-- `timestamp` (ISO 8601)
-- `source_id` (string)
-- `metric` (e.g. `hr_bpm`, `temp_c`, `spo2_pct`, `steps`)
-- `value` (float)
-- `unit` (string)
+## Project Structure
 
-Optional columns are ignored safely.
-
-Example:
-```csv
-timestamp,source_id,metric,value,unit
-2026-01-15T08:00:00Z,wearable-01,hr_bpm,82,bpm
-2026-01-15T08:03:00Z,wearable-01,hr_bpm,86,bpm
-2026-01-15T09:45:00Z,patch-therm-01,temp_c,38.2,C
-2026-01-15T09:46:00Z,pulse-ox-01,spo2_pct,91.4,%
+```text
+noteforge/
+  app.py
+  app/
+  data/
+  note_forge/
+  scripts/
+  tests/
 ```
 
-## Proof-First Design
-1. Ingest assigns a stable `raw_row_id` (`ROW_<index>_<hash>`) to each valid row.
-2. Evidence packets aggregate windowed data and always store provenance row IDs.
-3. Deterministic rules generate claim packets or refusals.
-4. SOAP note sentences are constrained to claims/refusals only.
-5. Evaluator verifies grounding links and metric compatibility, and fails unsupported output.
+## Roadmap
 
-## Synthetic Data
-Use the **Generate sample CSV** button in the sidebar to create `data/sample.csv` and auto-load it.
-Generated sample includes:
-- HR every 3 minutes for 2 hours (with an elevated period)
-- Optional temperature reading
-- Sporadic steps
-- Optional SpO2 readings
-
-## UI Sections
-1. Timeline table + chart
-2. Evidence packets
-3. Claim packets + refusals
-4. SOAP note
-5. Evaluator metrics + pass/fail
-6. Evidence drill-down by packet ID and raw provenance rows
+- Expand beyond a single vital-sign rule set into richer multi-signal reasoning
+- Add schema adapters for device exports beyond the demo CSV format
+- Introduce benchmark scenarios for missingness, conflicting evidence, and temporal edge cases
